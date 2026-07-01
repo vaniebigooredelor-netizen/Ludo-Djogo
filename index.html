@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Djogo Ludo 4J</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{background:#0a0a0a;color:white;font-family:Arial;text-align:center;margin:0;padding:5px}
+h2{color:#ff9500;margin:5px;font-size:18px}
+#info{margin:5px;font-size:14px}
+#deBtn{padding:15px 25px;font-size:22px;border:none;border-radius:12px;background:#ff9500;color:#000;font-weight:bold;margin:5px}
+#de{font-size:50px;font-weight:bold}
+#board{width:95vw;max-width:420px;height:95vw;max-width:420px;margin:5px auto;background:#222;position:relative;border:3px solid #444}
+.cell{position:absolute;width:6.66%;height:6.66%;background:#eee;border:1px solid #999;box-sizing:border-box}
+.safe{background:#ddd!important}
+.start.red{background:#ff3b30}.start.green{background:#34c759}.start.blue{background:#007aff}.start.yellow{background:#ffcc00}
+.home.red{background:#ff3b30}.home.green{background:#34c759}.home.blue{background:#007aff}.home.yellow{background:#ffcc00}
+.pion{position:absolute;width:4.5%;height:4.5%;border-radius:50%;border:2px solid #000;z-index:10;cursor:pointer}
+.pion.red{background:#ff3b30}.pion.green{background:#34c759}.pion.blue{background:#007aff}.pion.yellow{background:#ffcc00}
+</style>
+</head>
+<body>
+<h2>DJOGO LUDO 4 JOUEURS</h2>
+<div id="info">Tour: <span id="tour">ROUGE</span> | Dé: <span id="de">-</span></div>
+<button id="deBtn" onclick="lancerDe()">LANCER</button>
+<div id="board"></div>
+
+<script>
+const colors=['red','green','blue','yellow'];
+const names=['ROUGE TOI','VERT ORDI','BLEU ORDI','JAUNE ORDI'];
+const startPos=[0,13,26,39]; // cases départ plateau
+let pions=[[-1,-1,-1,-1],[-1,-1,-1,-1],[-1,-1,-1,-1],[-1,-1,-1,-1]]; // -1 = base
+let tour=0; let de=0; let peutJouer=false;
+
+// 1. Dessiner plateau 15x15
+const board=document.getElementById('board');
+for(let y=0;y<15;y++){
+  for(let x=0;x<15;x++){
+    let c=document.createElement('div');
+    c.className='cell'; c.id=`c-${x}-${y}`;
+    c.style.left=`${x*6.66}%`; c.style.top=`${y*6.66}%`;
+    // Coloriage bases
+    if(x<6 && y<6) c.classList.add('start','red');
+    if(x>8 && y<6) c.classList.add('start','green');
+    if(x<6 && y>8) c.classList.add('start','blue');
+    if(x>8 && y>8) c.classList.add('start','yellow');
+    // Chemin central
+    if((x==6 && y!=6 && y!=8) || (y==6 && x!=6 && x!=8)) c.classList.add('safe');
+    if(x==7 && y==7) c.classList.add('home');
+    board.appendChild(c);
+  }
+}
+// Chemins simplifiés pour 52 cases
+const chemin=[ [6,1],[6,2],[6,3],[6,4],[6,5],[5,6],[4,6],[3,6],[2,6],[1,6],[0,6],[0,7],[0,8],[1,8],[2,8],[3,8],[4,8],[5,8],[6,9],[6,10],[6,11],[6,12],[6,13],[6,14],[7,14],[8,14],[8,13],[8,12],[8,11],[8,10],[8,9],[9,8],[10,8],[11,8],[12,8],[13,8],[14,8],[14,7],[14,6],[13,6],[12,6],[11,6],[10,6],[9,6],[8,5],[8,4],[8,3],[8,2],[8,1],[8,0],[7,0],[6,0] ];
+
+function lancerDe(){
+  if(peutJouer) return;
+  de=Math.floor(Math.random()*6)+1;
+  document.getElementById('de').innerText=de;
+  peutJouer=true;
+
+  // Si 6, on peut sortir ou rejouer
+  let jouable=false;
+  pions[tour].forEach((p,i)=>{
+    if(p==-1 && de==6) jouable=true;
+    if(p>=0) jouable=true;
+  });
+  if(!jouable) finTour();
+}
+
+function jouerPion(index){
+  if(!peutJouer || tour!=0) return; // que toi tu cliques
+  let p=pions[tour][index];
+  if(p==-1 && de==6){
+    pions[tour][index]=startPos[tour]; // sort de la base
+  }else if(p>=0){
+    let newPos=p+de;
+    if(newPos>=52){ newPos=51; } // arrivée
+    // Manger
+    for(let j=0;j<4;j++){
+      if(j!=tour) pions[j]=pions[j].map(pos=> pos==newPos &&![0,8,13,26,39].includes(pos)? -1 : pos);
+    }
+    pions[tour][index]=newPos;
+    if(de==6) return; // rejoue
+  }
+  finTour();
+}
+
+function finTour(){
+  peutJouer=false;
+  tour=(tour+1)%4;
+  document.getElementById('tour').innerText=names[tour];
+  dessiner();
+  if(tour!=0) setTimeout(ordi,800); // ordi joue auto
+}
+
+function ordi(){
+  lancerDe();
+  // Ordi joue le 1er pion possible
+  let idx=pions[tour].findIndex((p,i)=> (p==-1 && de==6) || p>=0);
+  if(idx!=-1){
+    let p=pions[tour][idx];
+    if(p==-1 && de==6) pions[tour][idx]=startPos[tour];
+    else if(p>=0) pions[tour][idx]=Math.min(p+de,51);
+    if(de!=6) finTour(); else ordi(); // rejoue si 6
+  }else finTour();
+}
+
+function dessiner(){
+  document.querySelectorAll('.pion').forEach(e=>e.remove());
+  pions.forEach((player,i)=>{
+    player.forEach((pos,j)=>{
+      if(pos==-1){ // dans base
+        let x= i<2? 1+j*1.5 : 1+j*1.5;
+        let y= i<2? 1 : 10;
+        if(i>=2) x+=9;
+      }else{
+        let [x,y]=chemin[pos];
+        let p=document.createElement('div');
+        p.className=`pion ${colors[i]}`;
+        p.style.left=`${x*6.66+1}%`; p.style.top=`${y*6.66+1}%`;
+        p.onclick=()=>jouerPion(j);
+        board.appendChild(p);
+      }
+    });
+  });
+}
+dessiner();
+</script>
+</body>
+</html>
